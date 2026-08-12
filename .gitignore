@@ -1,0 +1,27 @@
+﻿# Dataset
+data/
+train/
+test/
+val/
+Alzheimer_Split -with Augment/
+Alzheimer_Split/
+Alzheimer_Dataset_Details.csv
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Python
+__pycache__/
+*.pyc
+
+# Virtual environments
+venv/
+.venv/
+
+# Trained models
+*.h5
+*.keras
+
+# OS files
+.DS_Store
+Thumbs.db

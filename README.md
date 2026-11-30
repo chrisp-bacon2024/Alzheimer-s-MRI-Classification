@@ -24,7 +24,7 @@ The dataset does not include patient identifiers, so I could not verify that the
 
 ## Methods & Tools
 - **Languages**: Python (TensorFlow/Keras, NumPy, pandas, matplotlib, scikit-learn, SciPy, Pillow).
-- **Notebook**: Jupyter Notebook (`Alzheimer's EDA.ipynb`).
+- **Notebook**: Jupyter Notebook (`Alzheimer's MRI Classification.ipynb`).
 - **Techniques**:
   - Image loading and exploration (image sizes, class balance, pixel intensity distribution).
   - Relabeling the three classes into a balanced binary problem (Non-Demented vs. Demented).
@@ -60,8 +60,16 @@ The **Severity CNN** was then evaluated once on the held-out **test set: 94.5% a
    ```
    pip install tensorflow numpy pandas matplotlib scikit-learn scipy pillow ipykernel
    ```
-4. Open `Alzheimer's EDA.ipynb` in Jupyter or VS Code.
+4. Open `Alzheimer's MRI Classification.ipynb` in Jupyter or VS Code.
 5. Run all cells to train the models and reproduce the results. Trained models are written to `models/` (not committed, since each is about 40 MB), metrics to `results/`, and figures to `Images/`.
+
+## Web Report
+The findings are also published as an interactive web report: **[christophermpalmer.com/datascience/alzheimersmri](https://christophermpalmer.com/datascience/alzheimersmri/)**.
+
+- `index.html`, `report.css` and `report.js` are the page. It uses the shared theme from christophermpalmer.com and draws its charts as SVG, with no libraries.
+- The charts read the notebook's saved results in `results/` directly, and the figures come from `Images/`, so re-running the notebook updates the report too.
+- To preview it locally, serve the folder (`python -m http.server 8080`) and open <http://localhost:8080/>.
+- Pushing to `main` redeploys the portfolio (`.github/workflows/portfolio-update.yml`), so the hosted copy stays in sync.
 
 ## Example Visualizations
 1. Sample MRI slices from the training set.

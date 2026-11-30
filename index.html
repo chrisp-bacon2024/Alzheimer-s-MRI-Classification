@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alzheimer&rsquo;s MRI Classification</title>
+<meta name="description" content="Convolutional neural networks that classify brain MRI scans by dementia status and severity, with Grad-CAM showing where each model looks.">
+<!-- Shared theme from christophermpalmer.com (the portfolio build points this
+     at its own copy when the page is hosted there). -->
+<link rel="stylesheet" href="https://christophermpalmer.com/shared/theme/v1/theme.css">
+<link rel="stylesheet" href="report.css">
+<script src="report.js" type="module"></script>
+</head>
+<body>
+<main id="main" class="page report" tabindex="-1">
+
+<header class="report-header">
+<p class="eyebrow">Data science · Deep learning</p>
+<h1 class="page-title">Alzheimer&rsquo;s MRI Classification</h1>
+<p class="lede">Can a relatively small CNN reliably distinguish demented from non-demented brain MRIs, and what in the image is it using to make its predictions? Four convolutional neural networks built in TensorFlow, from a yes/no screen to predicting the severity of dementia.</p>
+<p class="report-meta">
+<span class="badge">Python</span><span class="badge">TensorFlow</span><span class="badge">Keras</span><span class="badge">scikit-learn</span>
+<a href="https://github.com/chrisp-bacon2024/Alzheimer-s-MRI-Classification/blob/main/Alzheimer%27s%20MRI%20Classification.ipynb">Notebook on GitHub ↗<span class="sr-only"> (opens external site)</span></a>
+</p>
+</header>
+
+<dl class="stat-row">
+<div class="stat"><dt>MRI images</dt><dd>6,336</dd></div>
+<div class="stat"><dt>CNNs compared</dt><dd>4</dd></div>
+<div class="stat"><dt>Demented vs. not, validation</dt><dd data-stat="aug-acc">97.4%</dd></div>
+<div class="stat"><dt>Severity, held-out test set</dt><dd data-stat="test-acc">94.5%</dd></div>
+</dl>
+
+<section class="report-section summary" aria-labelledby="summary-title">
+<h2 class="section-title" id="summary-title">In short</h2>
+<ol class="findings">
+<li><strong>The CNNs performed very well.</strong> The baseline binary model reached <span data-stat="base-acc">96.4%</span> validation accuracy after only 10 epochs, and it was still improving when training stopped.</li>
+<li><strong>Augmentation cut missed dementia cases.</strong> Adding random rotation and training for longer raised accuracy to <span data-stat="aug-acc">97.4%</span>, and more importantly raised Demented recall from 0.962 to 0.977, cutting missed dementia cases from <span data-stat="base-missed">18</span> to <span data-stat="aug-missed">11</span> while also slightly reducing false positives.</li>
+<li><strong>The model focuses on the ventricles.</strong> Cropping the images to the brain did not improve accuracy, but the Grad-CAM overlays became more focused. For correct Demented predictions, they consistently highlight the lateral ventricles, which are visibly enlarged in those scans.</li>
+<li><strong>It can predict severity too.</strong> The severity model reached <span data-stat="sev-acc">95.5%</span> validation accuracy and <span data-stat="test-acc">94.5%</span> test accuracy across all three classes. Most of its errors were between <em>adjacent</em> severity levels.</li>
+<li><strong>Not a clinical result.</strong> These results come from a single curated dataset without patient identifiers, so they should not be read as clinical performance.</li>
+</ol>
+</section>
+
+<section class="report-section" aria-labelledby="data-title">
+<h2 class="section-title" id="data-title">The data</h2>
+<p>The Alzheimer Brain MRI dataset contains 128×128 axial brain MRI slices, already split into train, validation and test sets, and labeled into three classes: Non_Demented, Very_Mild_Demented and Mild_Demented.</p>
+<figure class="chart-figure image-figure image-figure--narrow">
+<img src="Images/sample_mris.png" width="1450" height="1483" loading="lazy" alt="A grid of nine axial brain MRI slices from the training set, labeled by class.">
+<figcaption>Sample MRI slices from the training set.</figcaption>
+</figure>
+<p>There is an imbalance between the classes, specifically between the Non_Demented and the two demented categories. As an initial step, I relabeled the data as either demented or not demented, and turned it into a binary classification problem. This simplifies the problem to predicting whether or not the patient has some form of the disease, and gives two balanced classes: 2,240 Non_Demented and 2,195 Demented training images.</p>
+<figure class="chart-figure chart-figure--narrow">
+<div class="chart" data-chart="classes"></div>
+<figcaption>Training images per class. The two demented classes together roughly match the Non_Demented class.</figcaption>
+<details class="chart-table"><summary>Images per split as a table</summary><div data-table="classes"></div></details>
+</figure>
+<p>The pixels range from 0 to 255, so I normalized them to between 0 and 1.</p>
+</section>
+
+<section class="report-section" aria-labelledby="baseline-title">
+<h2 class="section-title" id="baseline-title">A first model</h2>
+<p>All the models share the same backbone: three convolution and max-pooling blocks (32, 64 and 128 filters), followed by a 128-unit dense layer with dropout and a softmax output. The baseline trained for 10 epochs.</p>
+<figure class="chart-figure">
+<div class="cm-grid cm-grid--narrow">
+<div class="cm-block"><h3>Baseline CNN, validation set</h3><div data-matrix="baseline"></div></div>
+</div>
+<figcaption>Confusion matrix: rows are the true class, columns the prediction. Shading shows the share of each true class.</figcaption>
+</figure>
+<p>This first model did a pretty good job! Precision and F1 scores were pretty similar between the two classes. It is worth noting that recall was slightly better for non demented cases (0.97) than demented cases (0.96): the model missed 18 dementia cases, compared with 16 non demented cases it flagged as demented. False negatives for dementia are the more costly mistake, so improving Demented recall is an important objective for subsequent models.</p>
+<figure class="chart-figure">
+<div class="chart-controls" role="group" aria-label="Model">
+<button type="button" class="btn selected" data-curve="baseline" aria-pressed="true">Baseline</button>
+<button type="button" class="btn" data-curve="augmented" aria-pressed="false">Augmented</button>
+<button type="button" class="btn" data-curve="cropped" aria-pressed="false">Cropped</button>
+<button type="button" class="btn" data-curve="severity" aria-pressed="false">Severity</button>
+</div>
+<div class="chart" data-chart="curves"></div>
+<figcaption>Learning curves: accuracy and loss per epoch, on the training and validation sets. Choose a model above.</figcaption>
+<details class="chart-table"><summary>Training lengths as a table</summary><div data-table="curves"></div></details>
+</figure>
+<p>The learning curve shows that the model was still on the rise when its training ended, so the next model trains for longer.</p>
+</section>
+
+<section class="report-section" aria-labelledby="augment-title">
+<h2 class="section-title" id="augment-title">Augmentation</h2>
+<p>The next model trains for up to 40 epochs, with early stopping, and adds an augmentation step to the preprocessing: the training images are slightly rotated. Random rotation introduces plausible variation into the training images, which may improve generalization by reducing the model&rsquo;s reliance on exact spatial patterns in the training set.</p>
+<figure class="chart-figure">
+<div class="cm-grid cm-grid--narrow">
+<div class="cm-block"><h3>Augmented CNN, validation set</h3><div data-matrix="augmented"></div></div>
+</div>
+<figcaption>Confusion matrix for the augmented model.</figcaption>
+</figure>
+<p>Notice the improvement in Demented recall, from 0.96 to 0.98: the augmented model missed 11 dementia cases on the validation set, compared with 18 for the baseline. False positives also fell slightly (14 vs. 16), and overall validation accuracy rose from 96.4% to 97.4%. For a screening-oriented application, Demented recall is the most important metric, because false negatives represent potentially affected cases that the model fails to identify.</p>
+</section>
+
+<section class="report-section" aria-labelledby="gradcam-title">
+<h2 class="section-title" id="gradcam-title">Where the model looks</h2>
+<p>Grad-CAM heatmaps show which regions of each scan drove a prediction. Each cell of the last convolutional layer sees an 18×18-pixel patch of the image, 4 pixels apart, so receptive-field calculations align the heatmaps precisely to the input image.</p>
+<p>Visualizing the receptive fields and Grad-CAM overlays reveals that some regions contributing to the model&rsquo;s predictions extend outside the brain. This suggests that the model may be relying partially on irrelevant background information that should not contribute to determining dementia status. To reduce the model&rsquo;s ability to exploit these potential background artifacts, I cropped the images around the brain during preprocessing and retrained the model.</p>
+<figure class="chart-figure image-figure">
+<img src="Images/cropped_samples.png" width="1784" height="764" loading="lazy" alt="Ten axial brain MRI slices, each cropped to the brain and scaled to fill the frame.">
+<figcaption>Training images after cropping each one to the brain&rsquo;s bounding box.</figcaption>
+</figure>
+<p>Cropping did not improve accuracy: the cropped model reached <span data-stat="crop-acc">95.1%</span>. But its Grad-CAM overlays were more focused. For correct Demented predictions, they consistently highlight the lateral ventricles, which are visibly enlarged in those scans. That fits what is known about Alzheimer&rsquo;s disease, where brain atrophy enlarges the ventricles. Non-Demented predictions, by contrast, mostly produce little or no highlighted region.</p>
+<figure class="chart-figure image-figure image-figure--narrow">
+<img src="Images/gradcam_binary_correct.png" width="867" height="2261" loading="lazy" alt="Grad-CAM overlays for four correct Non-Demented and four correct Demented predictions. The Demented scans show highlighted regions inside the enlarged lateral ventricles; the Non-Demented scans show almost none.">
+<figcaption>Grad-CAM overlays for correct predictions from the cropped model. Highlighted regions are where the model found the most evidence for its prediction.</figcaption>
+</figure>
+</section>
+
+<section class="report-section" aria-labelledby="compare-title">
+<h2 class="section-title" id="compare-title">Comparing the models</h2>
+<p>Every model is judged on the same validation set, so each change can be judged on its own. The augmented model is the most accurate and, more importantly for screening, misses the fewest dementia cases.</p>
+<figure class="chart-figure chart-figure--narrow">
+<div class="chart" data-chart="accuracy"></div>
+<figcaption>Validation accuracy. The axis starts at 90%.</figcaption>
+</figure>
+<figure class="chart-figure chart-figure--narrow">
+<div class="chart" data-chart="recall"></div>
+<figcaption>Demented recall for the three binary models: the share of dementia cases each one caught. The axis starts at 90%.</figcaption>
+<details class="chart-table"><summary>Model results as a table</summary><div data-table="models"></div></details>
+</figure>
+</section>
+
+<section class="report-section" aria-labelledby="severity-title">
+<h2 class="section-title" id="severity-title">Predicting severity</h2>
+<p>Now that I&rsquo;ve visualized what the last convolutional layer of the network is looking at, I went back to trying to predict the severity of the illness instead of just whether or not the illness is present. The severity model uses the cropped and augmented images, more dropout (0.5), and, after its first 39 epochs, a learning rate that halves whenever validation loss stops improving. Choose Severity in the learning curves above to see its training.</p>
+<figure class="chart-figure">
+<div class="cm-grid cm-grid--narrow">
+<div class="cm-block"><h3>Severity CNN, validation set</h3><div data-matrix="severity-val"></div></div>
+</div>
+<figcaption>Confusion matrix for the severity model on the validation set.</figcaption>
+</figure>
+<p>Most of the model&rsquo;s mistakes were between adjacent classes. For instance, it misclassified 13 Non_Demented cases as Very_Mild_Demented, 17 Very_Mild_Demented cases as Non_Demented, and 7 Mild_Demented cases as Very_Mild_Demented. On the validation set, it never predicted Non_Demented for a Mild_Demented case (the most severe class).</p>
+<p>Overall, this model did extremely well! The metrics look very similar to the binary model. Grad-CAM shows what the model is looking at for each severity level, and in some of the cases it misclassified.</p>
+<figure class="chart-figure image-figure">
+<div class="image-pair">
+<div><p>Correct predictions</p><img src="Images/gradcam_severity_correct.png" width="1285" height="2258" loading="lazy" alt="Grad-CAM overlays for correct severity predictions: four scans each for Non-Demented, Very Mild Demented and Mild Demented. The demented scans show highlighted regions in the lateral ventricles."></div>
+<div><p>Misclassified</p><img src="Images/gradcam_severity_misclassified.png" width="1285" height="2258" loading="lazy" alt="Grad-CAM overlays for scans the severity model misclassified: four for each true class (Non-Demented, Very Mild Demented, Mild Demented), each labeled with the class it was predicted as. All twelve were predicted as an adjacent severity level."></div>
+</div>
+<figcaption>Grad-CAM overlays from the severity model, for correct predictions and for misclassified scans.</figcaption>
+</figure>
+</section>
+
+<section class="report-section" aria-labelledby="test-title">
+<h2 class="section-title" id="test-title">The test set</h2>
+<p>Once I was happy with the model, I evaluated it once on the held-out test data that it hadn&rsquo;t worked with yet.</p>
+<figure class="chart-figure">
+<div class="cm-grid cm-grid--narrow">
+<div class="cm-block"><h3>Severity CNN, test set</h3><div data-matrix="severity-test"></div></div>
+</div>
+<figcaption>Confusion matrix for the severity model on the held-out test set.</figcaption>
+<details class="chart-table"><summary>Precision, recall and F1 by class</summary><div data-table="severity"></div></details>
+</figure>
+<p>The model performed similarly on the test and validation datasets, achieving <span data-stat="test-acc">94.5%</span> accuracy on the held-out test set compared with <span data-stat="sev-acc">95.5%</span> on validation. The consistency between validation and test performance suggests that the model generalized well to unseen data rather than overfitting to the training and validation sets. It almost never confused the two extremes: only 2 of the 135 Mild_Demented test images were predicted Non_Demented.</p>
+<p>However, the available metadata does not include patient identifiers, so patient-level independence between the training, validation, and test splits could not be verified. This limits how strongly the results can be interpreted as generalization to entirely unseen patients.</p>
+</section>
+
+<section class="report-section" aria-labelledby="conclusion-title">
+<h2 class="section-title" id="conclusion-title">Conclusion</h2>
+<p>A relatively small CNN can reliably distinguish demented from non-demented brain MRIs in this dataset, and it can go beyond a yes/no answer to predict the severity of dementia. Augmentation mattered most where it counts for screening: it raised Demented recall and cut missed cases. Grad-CAM showed that the cropped models concentrate on the lateral ventricles, which fits what is known about Alzheimer&rsquo;s disease, and the severity model&rsquo;s errors were almost all between adjacent levels, which is reasonable given how subtle the early changes are.</p>
+<p>These results come from a single curated dataset without patient identifiers, so they should not be read as clinical performance.</p>
+<h3 class="report-subhead">Ways to test this further</h3>
+<ul>
+<li>Data with patient identifiers would allow patient-level splits, ruling out leakage between training and test.</li>
+<li>Comparing against transfer learning from pretrained networks, such as ResNet or EfficientNet, would show how much a larger model adds.</li>
+<li>Class weights or oversampling of Mild_Demented would address the class imbalance in the severity task.</li>
+<li>Evaluating on an external MRI dataset would test generalization across scanners and sites.</li>
+</ul>
+</section>
+
+<section class="report-section methods" aria-labelledby="methods-title">
+<h2 class="section-title" id="methods-title">Data and methods</h2>
+<ul>
+<li><strong>Data:</strong> the <a href="https://doi.org/10.34740/KAGGLE/DS/10911253">Alzheimer Brain MRI dataset ↗<span class="sr-only"> (opens external site)</span></a>, published on Kaggle by Mohibur Rahman Rifat: 4,435 training, 950 validation and 951 test images, 128×128 pixels.</li>
+<li><strong>Preprocessing:</strong> pixels rescaled to 0–1. For the binary models, Very_Mild_Demented and Mild_Demented are merged into Demented. Cropping finds the brain&rsquo;s bounding box (pixels brighter than 10, plus a 5-pixel margin) and resizes it back to 128×128.</li>
+<li><strong>Models:</strong> three Conv2D (3×3, ReLU) and MaxPooling blocks with 32, 64 and 128 filters, a 128-unit dense layer with dropout (0.3, or 0.5 for the severity model) and a softmax output; Adam optimizer, categorical cross-entropy loss, batches of 32.</li>
+<li><strong>Training:</strong> the baseline trains for 10 epochs. The others train for up to 40, with early stopping on validation loss (patience 5, restoring the best weights). Augmentation is a random rotation of up to about 11°. The severity model then continues with the learning rate halved after 3 epochs without improvement.</li>
+<li><strong>Evaluation:</strong> accuracy, per-class precision, recall and F1, and confusion matrices on the validation set; only the final severity model is evaluated on the test set. Random seeds are fixed, so re-running the notebook gives repeatable results.</li>
+<li>The code, figures and saved results are in the <a href="https://github.com/chrisp-bacon2024/Alzheimer-s-MRI-Classification/blob/main/Alzheimer%27s%20MRI%20Classification.ipynb">Jupyter notebook ↗<span class="sr-only"> (opens external site)</span></a>; the charts on this page read the results it saves.</li>
+</ul>
+</section>
+
+<div class="tip popover" id="chart-tip" aria-hidden="true" hidden></div>
+<p class="sr-only" id="chart-live" aria-live="polite"></p>
+</main>
+</body>
+</html>

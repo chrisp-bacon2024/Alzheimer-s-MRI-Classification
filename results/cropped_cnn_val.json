@@ -1,0 +1,51 @@
+{
+ "model": "cropped_cnn",
+ "split": "val",
+ "n_images": 950,
+ "class_names": [
+  "Non_Demented",
+  "Demented"
+ ],
+ "labels": [
+  0,
+  1
+ ],
+ "accuracy": 0.9505263157894737,
+ "report": {
+  "Non_Demented": {
+   "precision": 0.9427402862985685,
+   "recall": 0.9604166666666667,
+   "f1-score": 0.9514963880288958,
+   "support": 480.0
+  },
+  "Demented": {
+   "precision": 0.9587852494577006,
+   "recall": 0.9404255319148936,
+   "f1-score": 0.949516648764769,
+   "support": 470.0
+  },
+  "accuracy": 0.9505263157894737,
+  "macro avg": {
+   "precision": 0.9507627678781345,
+   "recall": 0.9504210992907802,
+   "f1-score": 0.9505065183968324,
+   "support": 950.0
+  },
+  "weighted avg": {
+   "precision": 0.9506783207036128,
+   "recall": 0.9505263157894737,
+   "f1-score": 0.9505169380771699,
+   "support": 950.0
+  }
+ },
+ "confusion_matrix": [
+  [
+   461,
+   19
+  ],
+  [
+   28,
+   442
+  ]
+ ]
+}

@@ -1,0 +1,66 @@
+{
+ "model": "severity_cnn",
+ "split": "test",
+ "n_images": 951,
+ "class_names": [
+  "Non_Demented",
+  "Very_Mild_Demented",
+  "Mild_Demented"
+ ],
+ "labels": [
+  1,
+  2,
+  0
+ ],
+ "accuracy": 0.9453207150368034,
+ "report": {
+  "Non_Demented": {
+   "precision": 0.9521829521829522,
+   "recall": 0.9541666666666667,
+   "f1-score": 0.9531737773152965,
+   "support": 480.0
+  },
+  "Very_Mild_Demented": {
+   "precision": 0.9233038348082596,
+   "recall": 0.9315476190476191,
+   "f1-score": 0.9274074074074075,
+   "support": 336.0
+  },
+  "Mild_Demented": {
+   "precision": 0.9770992366412213,
+   "recall": 0.9481481481481482,
+   "f1-score": 0.9624060150375939,
+   "support": 135.0
+  },
+  "accuracy": 0.9453207150368034,
+  "macro avg": {
+   "precision": 0.9508620078774777,
+   "recall": 0.944620811287478,
+   "f1-score": 0.9476623999200994,
+   "support": 951.0
+  },
+  "weighted avg": {
+   "precision": 0.9455166167086826,
+   "recall": 0.9453207150368034,
+   "f1-score": 0.9453807718510057,
+   "support": 951.0
+  }
+ },
+ "confusion_matrix": [
+  [
+   458,
+   21,
+   1
+  ],
+  [
+   21,
+   313,
+   2
+  ],
+  [
+   2,
+   5,
+   128
+  ]
+ ]
+}

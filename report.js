@@ -12,12 +12,22 @@ const css = getComputedStyle(document.documentElement);
 const token = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
 // The site's default chart palette (BRAND_GUIDELINES 7.7): navy for the main
 // series, slate for context.
+// Read when each chart is drawn (computed styles are live), so the charts
+// follow the site's light or dark mode; see onThemeChange below.
 const COLOR = {
-    main: token("--color-navy", "#284a63"),
-    context: token("--color-slate-500", "#64748b"),
-    surface: token("--color-white", "#ffffff"),
-    ink: token("--color-text", "#1e293b")
+    get main() { return token("--color-data-main", "#284a63"); },
+    get context() { return token("--color-data-context", "#64748b"); },
+    get surface() { return token("--color-bg", "#ffffff"); },
+    get ink() { return token("--color-text", "#1e293b"); }
 };
+
+// Calls back when the page switches between light and dark: the visitor's
+// device setting changed, or they used the site header's toggle (which sets
+// data-theme on <html>).
+function onThemeChange(callback) {
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", callback);
+    new MutationObserver(callback).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+}
 
 const pct = n => `${(n * 100).toFixed(1)}%`;
 const fmt = new Intl.NumberFormat("en-US");
@@ -504,6 +514,9 @@ function render(data) {
     };
     for (const [key, make] of Object.entries(tables)) document.querySelector(`[data-table="${key}"]`)?.replaceChildren(make());
 
+    // Draw each chart at its container's width, and again when that changes
+    // or the page switches between light and dark.
+    const redraws = [];
     for (const container of document.querySelectorAll("[data-chart]")) {
         const draw = charts[container.dataset.chart];
         let lastWidth = 0;
@@ -515,7 +528,12 @@ function render(data) {
                 draw(container, width);
             }
         }).observe(container);
+        redraws.push(() => lastWidth && draw(container, lastWidth));
     }
+    onThemeChange(() => {
+        hideTip();
+        redraws.forEach(redraw => redraw());
+    });
 }
 
 load().then(render).catch(() => {
